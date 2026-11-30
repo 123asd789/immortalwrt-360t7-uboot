@@ -25,6 +25,10 @@ on:
         description: "额外编译的软件包（空格分隔，例如 luci-app-ttyd upnp）"
         type: string
         default: ""
+      config_file:
+        description: "自定义完整 .config 路径（仓库内，留空则按 layout 使用默认配置）"
+        type: string
+        default: ""
   schedule:
     # 每天北京时间 02:00 检查上游是否有新提交，有更新才编译
     - cron: "0 18 * * *"
@@ -112,6 +116,7 @@ jobs:
         env:
           LAYOUT: ${{ inputs.layout || 'uboot-108m' }}
           EXTRA: ${{ inputs.extra_packages || '' }}
+          CONFIG_FILE: ${{ inputs.config_file || '' }}
         run: |
           set -euo pipefail
           case "${LAYOUT}" in
@@ -120,6 +125,10 @@ jobs:
             ubi-127m)   config=configs/360t7-ubi-127m.config;   device=qihoo_360t7-ubi ;;
             *) echo "未知布局: ${LAYOUT}"; exit 1 ;;
           esac
+          if [ -n "${CONFIG_FILE}" ]; then
+            config="${CONFIG_FILE}"
+            echo "使用自定义 .config: ${config}" >&2
+          fi
           cp "$config" openwrt/.config
           cd openwrt
           # 配置文件可以来自任意 menuconfig，设备/目标行一律以 layout 为准，
@@ -146,6 +155,11 @@ jobs:
             echo "CONFIG_PACKAGE_${pkg}=y" >> .config
           done
           make defconfig
+          # 插件追加片段：在 defconfig 之后追加，避免被 Kconfig 默认值裁掉。
+          # 在 configs/extra-packages.config 里写 CONFIG_PACKAGE_xxx=y 即可加插件。
+          if [ -f ../configs/extra-packages.config ]; then
+            grep -Ev '^[[:space:]]*(#|$)' ../configs/extra-packages.config >> .config || true
+          fi
           grep -q "^CONFIG_TARGET_mediatek_filogic_DEVICE_${device}=y$" .config \
             || { echo "设备 ${device} 未被选中"; exit 1; }
           for opt in CONFIG_PACKAGE_kmod-mt7915e CONFIG_PACKAGE_kmod-mt7981-firmware; do
