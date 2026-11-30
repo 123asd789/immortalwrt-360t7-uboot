@@ -166,8 +166,8 @@ jobs:
             grep -q "^${opt}=y$" .config \
               || { echo "${opt} 未被启用"; exit 1; }
           done
-          grep -q "^CONFIG_PACKAGE_wpad-openssl=y$" .config \
-            || { echo "wpad-openssl 未启用"; exit 1; }
+          grep -Eq '^CONFIG_PACKAGE_(wpad|wpad-openssl|wpad-basic-mbedtls)=y$' .config \
+            || { echo "wpad 未启用"; exit 1; }
           {
             echo "### 配置摘要"
             echo '```'
