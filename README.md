@@ -134,16 +134,13 @@ ubinfo -a                              # 可见 kernel / rootfs / rootfs_data �
 
 | 需求 | 做法 |
 | --- | --- |
-| 加装软件包 | Run workflow 时填 `extra_packages`，如 `luci-app-ttyd` |
-| 默认集成软件包 | 在 `configs/360t7-uboot-108m.config` 追加 `CONFIG_PACKAGE_xxx=y` |
+| 加装软件包（推荐） | 编辑 `configs/extra-packages.config`，按 `.config` 语法写 `CONFIG_PACKAGE_xxx=y`；workflow 会在 `make defconfig` 之后追加，不会被裁掉 |
+| 加装软件包（临时） | Run workflow 时填 `extra_packages`，如 `luci-app-ttyd` |
+| 整体替换配置 | 把自己的完整 `.config` 提交到仓库（如 `configs/my.config`），Run workflow 时在 `config_file` 填 `configs/my.config` |
+| 默认集成软件包 | 在 `configs/360t7-uboot-108m.config` 追加 `CONFIG_PACKAGE_xxx=y`（目标/设备行会被 workflow 覆盖） |
 | 修改内核/设备树 | 在 `patches/` 放 `0001-xxx.patch`（按文件名顺序 `git apply --3way`） |
 | 切换布局 | workflow 的 `layout` 选 `fit-108m` 或 `ubi-127m` |
 | 定时编译 | 已内置每天北京时间 02:00 检查上游 |
-
-> configs/*.config 可以直接用 make menuconfig 导出的完整 .config。
-> workflow 在 make defconfig 之前会删除其中的 CONFIG_TARGET_* 目标/设备行，
-> 并按所选 layout 强制设备（uboot-108m 固定为 qihoo_360t7-uboot），
-> 因此配置里只需要保留软件包选项；从 stock/FIT 设备导出的配置也能直接复用。
 
 > 当前默认构建**不生成 U-Boot 文件**（`-bl31-uboot.fip` / `-preloader.bin`），
 > 因为你已经刷好 108M 自定义 U-Boot，不需要再用 OpenWrt U-Boot 的 FIP 覆盖它。
