@@ -1,6 +1,7 @@
 name: Build ImmortalWrt for 360T7 (U-Boot layout)
 
-# 基于 chasey-dev/immortalwrt-mt798x-rebase 云编译 360T7 (MT7981B) 固件。
+# 基于 immortalwrt/immortalwrt 官方源码云编译 360T7 (MT7981B) 固件。
+# 使用官方开源无线驱动（mt76 + mac80211），不启用 MTK mt_wifi，也不启用 MTK HNAT。
 # 默认 layout=uboot-108m 适配 hanwckf/bl-mt798x 108M 自定义 U-Boot（大分区）：
 #   产物为 *-squashfs-factory.bin（U-Boot 首次刷写）与 *-squashfs-sysupgrade.bin（系统内升级）
 # 由 patches/0001-mediatek-add-360t7-uboot-layout.patch 新增 qihoo_360t7-uboot 设备实现。
@@ -17,9 +18,9 @@ on:
           - fit-108m
           - ubi-127m
       source_ref:
-        description: "上游分支（chasey-dev/immortalwrt-mt798x-rebase）"
+        description: "上游分支（immortalwrt/immortalwrt）"
         type: string
-        default: "25.12"
+        default: "openwrt-25.12"
       extra_packages:
         description: "额外编译的软件包（空格分隔，例如 luci-app-ttyd upnp）"
         type: string
@@ -37,7 +38,7 @@ concurrency:
 
 env:
   TZ: Asia/Shanghai
-  UPSTREAM_REPO: 123asd789/immortalwrt-mt798x-rebase
+  UPSTREAM_REPO: immortalwrt/immortalwrt
 
 jobs:
   build:
@@ -60,7 +61,7 @@ jobs:
       - name: Resolve upstream commit
         id: upstream
         env:
-          SOURCE_REF: ${{ inputs.source_ref || '25.12' }}
+          SOURCE_REF: ${{ inputs.source_ref || 'openwrt-25.12' }}
         run: |
           set -euo pipefail
           sha=$(git ls-remote "https://github.com/${UPSTREAM_REPO}.git" "refs/heads/${SOURCE_REF}" | awk '{print $1}')
@@ -132,15 +133,13 @@ jobs:
             echo "CONFIG_TARGET_mediatek_filogic_DEVICE_${device}=y"
             echo "CONFIG_TARGET_PROFILE=\"DEVICE_${device}\""
           } >> .config
-          # 使用主线 mt76 驱动（fork 已导入 package/kernel/mt76），
-          # 先清除外部配置里残留的 MTK 私有 wifi 选择，避免与 mt76 冲突。
-          sed -i -E '/^CONFIG_(PACKAGE_(kmod-mt_wifi|mtwifi-cfg-ucode|luci-app-mtwifi-cfg|wifi-dats|wifi-profile|kmod-warp|kmod-conninfra|datconf|l1util)|MTK_|WARP_|CONNINFRA_)/d' .config
-          sed -i -E '/^# CONFIG_(PACKAGE_(kmod-mt_wifi|mtwifi-cfg-ucode|luci-app-mtwifi-cfg|wifi-dats|wifi-profile|kmod-warp|kmod-conninfra|datconf|l1util)|MTK_|WARP_|CONNINFRA_) is not set$/d' .config
+          # 上游官方 ImmortalWrt 自带 mt76（开源驱动），
+          # 清除外部配置里残留的 MTK 私有 wifi / HNAT 选择。
+          sed -i -E '/^CONFIG_(PACKAGE_(kmod-mt_wifi|mtwifi-cfg-ucode|luci-app-mtwifi-cfg|wifi-dats|wifi-profile|kmod-warp|kmod-conninfra|kmod-mediatek_hnat|datconf|l1util)|MTK_|WARP_|CONNINFRA_)/d' .config
+          sed -i -E '/^# CONFIG_(PACKAGE_(kmod-mt_wifi|mtwifi-cfg-ucode|luci-app-mtwifi-cfg|wifi-dats|wifi-profile|kmod-warp|kmod-conninfra|kmod-mediatek_hnat|datconf|l1util)|MTK_|WARP_|CONNINFRA_) is not set$/d' .config
           for opt in \
             CONFIG_PACKAGE_kmod-mt7915e \
-            CONFIG_PACKAGE_kmod-mt7981-firmware \
-            CONFIG_PACKAGE_kmod-mediatek_hnat \
-            CONFIG_PACKAGE_kmod-ipt-nat; do
+            CONFIG_PACKAGE_kmod-mt7981-firmware; do
             echo "${opt}=y" >> .config
           done
           for pkg in ${EXTRA}; do
@@ -149,7 +148,7 @@ jobs:
           make defconfig
           grep -q "^CONFIG_TARGET_mediatek_filogic_DEVICE_${device}=y$" .config \
             || { echo "设备 ${device} 未被选中"; exit 1; }
-          for opt in CONFIG_PACKAGE_kmod-mt7915e CONFIG_PACKAGE_kmod-mt7981-firmware CONFIG_PACKAGE_kmod-mediatek_hnat; do
+          for opt in CONFIG_PACKAGE_kmod-mt7915e CONFIG_PACKAGE_kmod-mt7981-firmware; do
             grep -q "^${opt}=y$" .config \
               || { echo "${opt} 未被启用"; exit 1; }
           done
