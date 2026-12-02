@@ -1,4 +1,4 @@
-# ImmortalWrt 360T7 U-Boot 大分区固件编译仓库
+# ImmortalWrt 360T7 U-Boot 大分区固件编译仓库(有BUG没修)
 
 基于 [chasey-dev/immortalwrt-mt798x-rebase](https://github.com/chasey-dev/immortalwrt-mt798x-rebase)
 （ImmortalWrt 25.12 + MTK OpenWrt Feeds 补丁）的 **360T7（MT7981B，128M SPI-NAND）**
